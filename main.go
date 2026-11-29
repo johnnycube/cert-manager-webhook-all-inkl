@@ -6,7 +6,6 @@
 package main
 
 import (
-	"errors"
 	"log/slog"
 	"os"
 	"strings"
@@ -22,17 +21,7 @@ func main() {
 	if group == "" {
 		group = "acme.johanneskueber.com"
 	}
-	if err := run(group); err != nil {
-		slog.Error("webhook exited", "error", err)
-		os.Exit(1)
-	}
-}
-
-func run(group string) error {
-	if strings.TrimSpace(group) == "" {
-		return errors.New("GROUP_NAME must be set/non-empty")
-	}
-	// Register and run the webhook server on :443 (cert-manager library handles TLS)
+	// Serve the extension API; the port comes from --secure-port (the chart
+	// sets 8443) and cert-manager's library handles TLS.
 	cmd.RunWebhookServer(group, solver.New())
-	return nil
 }

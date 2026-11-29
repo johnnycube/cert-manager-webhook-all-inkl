@@ -31,6 +31,34 @@ Create chart name and version as used by the chart label.
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{/*
+Selector labels. The Deployment selector is immutable, so these stay the
+labels the chart has always selected on; changing them breaks helm upgrade.
+*/}}
+{{- define "allinkl-webhook.selectorLabels" -}}
+app: {{ include "allinkl-webhook.name" . }}
+release: {{ .Release.Name }}
+{{- end -}}
+
+{{/*
+Common labels: the app.kubernetes.io set plus the selector labels.
+*/}}
+{{- define "allinkl-webhook.labels" -}}
+helm.sh/chart: {{ include "allinkl-webhook.chart" . }}
+app.kubernetes.io/name: {{ include "allinkl-webhook.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{ include "allinkl-webhook.selectorLabels" . }}
+{{- end -}}
+
+{{/*
+Whether to render the PodDisruptionBudget.
+*/}}
+{{- define "allinkl-webhook.pdbEnabled" -}}
+{{- if or .Values.podDisruptionBudget.enabled (gt (int .Values.replicaCount) 1) -}}true{{- end -}}
+{{- end -}}
+
 {{- define "allinkl-webhook.selfSignedIssuer" -}}
 {{ printf "%s-selfsign" (include "allinkl-webhook.fullname" .) }}
 {{- end -}}

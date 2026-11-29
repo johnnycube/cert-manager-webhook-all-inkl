@@ -32,7 +32,8 @@ func New() webhook.Solver { return &allinklSolver{} }
 // Name must match .spec.acme.solvers[].dns01.webhook.solverName in the Issuer.
 func (s *allinklSolver) Name() string { return "allinkl" }
 
-// Initialize builds the Kubernetes client from kubeClientConfig. It runs once
+// Initialize builds the Kubernetes client from kubeClientConfig and the
+// All-Inkl client that caches one KAS client per account. It runs once
 // at startup, before the solver is used concurrently. The stop channel is part
 // of the cert-manager interface and is not needed.
 func (s *allinklSolver) Initialize(kubeClientConfig *rest.Config, _ <-chan struct{}) error {
@@ -56,13 +57,13 @@ type challenge struct {
 
 // resolve loads the solver config, reads the credentials from Secrets in the
 // challenge's namespace and computes the record name relative to the zone.
-func (s *allinklSolver) resolve(ch *v1alpha1.ChallengeRequest) (challenge, error) {
+func (s *allinklSolver) resolve(ctx context.Context, ch *v1alpha1.ChallengeRequest) (challenge, error) {
 	cfg, err := loadConfig(ch.Config)
 	if err != nil {
 		return challenge{}, err
 	}
 
-	username, password, err := s.getCredential(cfg, ch.ResourceNamespace)
+	username, password, err := s.getCredential(ctx, cfg, ch.ResourceNamespace)
 	if err != nil {
 		return challenge{}, err
 	}
@@ -78,17 +79,21 @@ func (s *allinklSolver) resolve(ch *v1alpha1.ChallengeRequest) (challenge, error
 	}, nil
 }
 
-// Present creates the DNS-01 TXT record for the ACME challenge.
+// Present creates the DNS-01 TXT record for the ACME challenge. It is
+// idempotent: an existing record with the same name and value is kept.
 func (s *allinklSolver) Present(ch *v1alpha1.ChallengeRequest) error {
 	slog.Info("presenting DNS-01 challenge", "fqdn", ch.ResolvedFQDN, "zone", ch.ResolvedZone)
 
-	c, err := s.resolve(ch)
+	ctx, cancel := context.WithTimeout(context.Background(), operationTimeout)
+	defer cancel()
+
+	c, err := s.resolve(ctx, ch)
 	if err != nil {
 		slog.Error("present failed", "error", err)
 		return err
 	}
 
-	if err := s.a.upsert(c.user, c.pass, c.zone, c.name, c.key); err != nil {
+	if err := s.a.upsert(ctx, c.user, c.pass, c.zone, c.name, c.key); err != nil {
 		slog.Error("upsert failed", "error", err)
 		return err
 	}
@@ -96,17 +101,21 @@ func (s *allinklSolver) Present(ch *v1alpha1.ChallengeRequest) error {
 	return nil
 }
 
-// CleanUp removes the TXT record Present created; records of other challenges stay.
+// CleanUp removes the TXT record Present created; records of other challenges
+// stay. A record that is already gone is not an error.
 func (s *allinklSolver) CleanUp(ch *v1alpha1.ChallengeRequest) error {
 	slog.Info("cleaning up DNS-01 challenge", "fqdn", ch.ResolvedFQDN, "zone", ch.ResolvedZone)
 
-	c, err := s.resolve(ch)
+	ctx, cancel := context.WithTimeout(context.Background(), operationTimeout)
+	defer cancel()
+
+	c, err := s.resolve(ctx, ch)
 	if err != nil {
 		slog.Error("cleanup failed", "error", err)
 		return err
 	}
 
-	if err := s.a.cleanup(c.user, c.pass, c.zone, c.name, c.key); err != nil {
+	if err := s.a.cleanup(ctx, c.user, c.pass, c.zone, c.name, c.key); err != nil {
 		slog.Error("cleanup failed", "error", err)
 		return err
 	}
@@ -116,13 +125,13 @@ func (s *allinklSolver) CleanUp(ch *v1alpha1.ChallengeRequest) error {
 
 // getCredential returns the username and password from the Secrets cfg
 // references in namespace ns. Callers must not log them.
-func (s *allinklSolver) getCredential(cfg *Config, ns string) ([]byte, []byte, error) {
-	username, err := s.getSecretData(cfg.UsernameSecretRef, ns)
+func (s *allinklSolver) getCredential(ctx context.Context, cfg *Config, ns string) ([]byte, []byte, error) {
+	username, err := s.getSecretData(ctx, cfg.UsernameSecretRef, ns)
 	if err != nil {
 		return nil, nil, err
 	}
 
-	password, err := s.getSecretData(cfg.PasswordSecretRef, ns)
+	password, err := s.getSecretData(ctx, cfg.PasswordSecretRef, ns)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -132,8 +141,8 @@ func (s *allinklSolver) getCredential(cfg *Config, ns string) ([]byte, []byte, e
 
 // getSecretData returns selector.Key of the Secret selector.Name in namespace
 // ns. Errors name the Secret and key, never the value.
-func (s *allinklSolver) getSecretData(selector corev1.SecretKeySelector, ns string) ([]byte, error) {
-	secret, err := s.k.CoreV1().Secrets(ns).Get(context.TODO(), selector.Name, v1.GetOptions{})
+func (s *allinklSolver) getSecretData(ctx context.Context, selector corev1.SecretKeySelector, ns string) ([]byte, error) {
+	secret, err := s.k.CoreV1().Secrets(ns).Get(ctx, selector.Name, v1.GetOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("failed to load secret %q: %w", ns+"/"+selector.Name, err)
 	}

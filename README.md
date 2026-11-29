@@ -1,5 +1,5 @@
 # cert-manager-webhook-all-inkl
-A {cert-manager](https://cert-manager.io/) [webhook](https://cert-manager.io/docs/concepts/webhook/) for [all-inkl.com](https://all-inkl.com/) hosting
+A [cert-manager](https://cert-manager.io/) [webhook](https://cert-manager.io/docs/concepts/webhook/) for [all-inkl.com](https://all-inkl.com/) hosting
 
 The library is based on the [official example](https://github.com/cert-manager/webhook-example) from cert-manager.
 
@@ -19,30 +19,27 @@ helm install allinkl-webhook oci://ghcr.io/johnnycube/allinkl-webhook --version 
 
 ### Create (Cluster-) Issuer and Certificate
 
-```yaml
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: excample-com-tls
-  namespace: cert-manager
-spec:
-  secretName: demo-tls
-  dnsNames:
-    - example.com
-  issuerRef:
-    name: allinkl-issuer # or Issuer with kind: Issuer
-    kind: ClusterIssuer
-```
-
-The referenced credentials have to be deployed in a secret readable by the Service Acount used by the webhook. `cert-manager` is the default namespace. This is also the namespace used for ClusterIssuers.
+The example uses a `ClusterIssuer`. The webhook reads the credentials Secret
+from the cluster resource namespace of cert-manager — `cert-manager` by
+default. For a namespaced `Issuer`, the Secret lives in the Issuer's namespace
+instead. Either way the webhook's ServiceAccount must be allowed to read it,
+see [RBAC](#rbac).
 
 ```yaml
 ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: allinkl-credentials
+  namespace: cert-manager
+stringData:
+  username: w0123456
+  password: your-kas-password
+---
 apiVersion: cert-manager.io/v1
-kind: Issuer
+kind: ClusterIssuer
 metadata:
   name: allinkl-issuer
-  namespace: cert-manager
 spec:
   acme:
     email: test@example.com # Change to your letsencrypt email
@@ -65,42 +62,78 @@ spec:
 
 Username and password are the credentials for your [KAS](https://kas.all-inkl.com/) login.
 
+The resolved zone must be a domain registered in that KAS account — KAS
+manages DNS per registered domain, so a delegated subdomain zone fails with
+`zone_not_found`.
+
+A Certificate referencing the issuer:
+
+```yaml
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: example-com-tls
+  namespace: default
+spec:
+  secretName: example-com-tls
+  dnsNames:
+    - example.com
+  issuerRef:
+    name: allinkl-issuer
+    kind: ClusterIssuer # Issuer for a namespaced issuer in the same namespace
+```
+
 ## RBAC
 
-Keep ensure that the `ServiceAccount` is allowed to read the secret that stores the all-inkl.com credentials.
+The webhook reads the KAS credentials with its own ServiceAccount and needs
+`get` on exactly that Secret. The chart grants it per namespace through the
+`credentials` value — one Role limited to the named Secrets and one
+RoleBinding per namespace:
+
+```yaml
+# values.yaml
+credentials:
+  - namespace: cert-manager # ClusterIssuer: the cluster resource namespace
+    secretNames:
+      - allinkl-credentials
+  - namespace: team-a # Issuer in namespace team-a
+    secretNames:
+      - allinkl-credentials
+```
+
+To grant it by hand instead, create the Role and RoleBinding in the Secret's
+namespace and bind them to the webhook's ServiceAccount in the release
+namespace (named after the release, `allinkl-webhook` above):
 
 ```yaml
 ---
-# Grant Webhook right to read secret in deployed namespace
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: all-inkl:credentials-reader
-  namespace: cert-manager
+  name: allinkl-webhook:credentials-reader
+  namespace: cert-manager # namespace of the Secret
 rules:
   - apiGroups: [""]
     resources: ["secrets"]
     resourceNames: ["allinkl-credentials"]
-    verbs: ["get"] # don't include list/watch if you want strict scoping
+    verbs: ["get"] # no list/watch: only the named Secret is readable
 ---
-# Grant the webhook permission to read the ConfigMap containing the Kubernetes
-# apiserver's requestheader-ca-certificate.
-# This ConfigMap is automatically created by the Kubernetes apiserver.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: all-inkl:webhook-secret-reader
+  name: allinkl-webhook:credentials-reader
+  namespace: cert-manager # namespace of the Secret
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: all-inkl:credentials-reader
+  name: allinkl-webhook:credentials-reader
 subjects:
-  - apiGroup: ""
-    kind: ServiceAccount
+  - kind: ServiceAccount
     name: allinkl-webhook
+    namespace: cert-manager # namespace of the Helm release
 ```
 
-### Use with Ingress / Gateway API
+## Use with Ingress / Gateway API
 
 Cert manager can automate the creation of certificates when used in conjuntion with the [Gateway API](https://gateway-api.sigs.k8s.io/). To use this feature your gateway needs to be annotated with a cert-manager specific annotation. Also don't forget to activate the [gateway API support](https://cert-manager.io/docs/usage/gateway/) of cert-manager - deactivated by default on older versions.
 

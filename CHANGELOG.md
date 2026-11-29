@@ -6,6 +6,45 @@ are taken from the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- Chart value `credentials`: a list of `{namespace, secretNames}`. Each
+  namespace gets a Role with `get` on exactly those Secrets and a RoleBinding
+  to the webhook's ServiceAccount, so the credential RBAC no longer has to be
+  applied by hand.
+- Chart: default resource requests (10m CPU, 32Mi memory) and a 128Mi memory
+  limit; a PodDisruptionBudget, rendered when `replicaCount` is above 1 or
+  `podDisruptionBudget.enabled` is set; `topologySpreadConstraints`; a
+  `values.schema.json`; install notes.
+- The error for `zone_not_found` says that the resolved zone must be a
+  registered domain of the KAS account.
+
+### Changed
+
+- The webhook keeps one KAS client per login instead of one per call. Calls
+  for an account now share kasapi's serialization and flood-delay tracking and
+  reuse the session. A changed password replaces the client.
+- Built on kasapi v0.7.0. `Present` uses `DNS.Ensure` and is idempotent: an
+  existing TXT record with the same name and value is kept instead of added a
+  second time. `Present` and `CleanUp` for one login run one at a time, so
+  concurrent identical calls do not create duplicates either.
+- `CleanUp` treats a record that is already deleted as success.
+- Each `Present` and `CleanUp` runs under a two-minute deadline instead of
+  none.
+- The container listens on 8443 (`--secure-port=8443`); the Service still
+  exposes 443. The non-root container no longer depends on binding a
+  privileged port.
+- Chart resources carry the `app.kubernetes.io/*` labels. The Deployment
+  selector is unchanged, so `helm upgrade` works in place.
+- The values schema rejects unknown top-level keys — remove stale entries from
+  your values before upgrading.
+
+### Fixed
+
+- README: broken cert-manager link, the Issuer example that did not match the
+  ClusterIssuer the Certificate referenced, and the RBAC example, which lacked
+  namespaces.
+
 ## [0.4.7] - 2026-11-20
 
 ### Fixed

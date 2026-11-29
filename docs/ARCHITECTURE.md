@@ -8,15 +8,20 @@ into KAS API requests.
 ## Components
 
 - **`main.go`** — starts the webhook server from cert-manager's
-  `pkg/acme/webhook/cmd`. That library serves the extension API on :443 with
-  TLS, registers it under `GROUP_NAME` and dispatches challenges to the solver.
+  `pkg/acme/webhook/cmd`. That library serves the extension API with TLS on
+  the port of `--secure-port` (8443 in the chart — unprivileged, so the
+  non-root container needs no `NET_BIND_SERVICE`; the Service maps 443 to it),
+  registers it under `GROUP_NAME` and dispatches challenges to the solver.
 - **`pkg/solver`** — the solver. `solver.go` implements `Present`, `CleanUp`
   and `Initialize`; `config.go` decodes the per-Issuer config; `client.go`
   creates and deletes TXT records through
-  [kasapi](https://github.com/johnnycube/kasapi).
+  [kasapi](https://github.com/johnnycube/kasapi) and keeps one kasapi client
+  per KAS login.
 - **`deploy/helm`** — the chart: Deployment, Service, the `APIService` that
   makes the Kubernetes API server proxy `v1alpha1.<groupName>` to the webhook,
-  the PKI for that connection (cert-manager `Issuer`/`Certificate`) and RBAC.
+  the PKI for that connection (cert-manager `Issuer`/`Certificate`), RBAC —
+  including a Role per namespace for the credential Secrets listed in
+  `credentials` — and an optional PodDisruptionBudget.
 
 ## Data flow
 
@@ -26,20 +31,33 @@ into KAS API requests.
 2. `Present` decodes the solver config from the request, reads the KAS login
    and password from the referenced Secret in the request's namespace and
    computes the record name relative to the resolved zone.
-3. The client opens a KAS session and sends `add_dns_settings` for a TXT record
-   with the challenge key.
+3. The client calls kasapi's `DNS.Ensure`, which lists the zone with
+   `get_dns_settings` and sends `add_dns_settings` only when no TXT record
+   with the same name and value exists — cert-manager may call `Present` more
+   than once for a challenge. `Present` and `CleanUp` for one login run one at
+   a time, so two identical calls cannot both find nothing and both add.
 4. After validation cert-manager calls `CleanUp`, which repeats step 2, lists
-   the zone with `get_dns_settings` and sends `delete_dns_settings` for each TXT
-   record whose name *and* value match the challenge.
+   the zone and sends `delete_dns_settings` for each TXT record whose name
+   *and* value match the challenge. A record that is already gone counts as
+   deleted.
+
+Each `Present` and `CleanUp` runs under a two-minute deadline
+(`operationTimeout`) that covers the Secret reads and the KAS calls — long
+enough for flood delays and calls queued on the same account, short enough
+that a hung request fails the challenge and cert-manager retries it.
 
 ## Boundaries
 
-- The webhook is stateless — every call carries what it needs. Nothing is
-  cached between `Present` and `CleanUp`, so a restart between them is
-  harmless.
+- The webhook keeps no challenge state — every call carries what it needs, so
+  a restart between `Present` and `CleanUp` is harmless. The only state is a
+  kasapi client per KAS login: kasapi serializes calls and tracks the flood
+  delay per client, and the session is reused instead of a handshake per
+  call. The cache is keyed by login; a changed password (compared in constant
+  time, held in memory like the client's own copy) replaces the client.
 - Credentials live only in Kubernetes Secrets. The webhook reads them per call
-  with its ServiceAccount and never logs them; the RBAC for that Secret is the
-  operator's to grant (see the README).
+  with its ServiceAccount and never logs them. The RBAC for that Secret comes
+  from the chart's `credentials` value or is granted by hand (see the
+  README).
 - KAS session handling and flood-protection delays are kasapi's job. The
   webhook does not retry on its own; cert-manager retries a failed challenge.
 
@@ -48,6 +66,9 @@ into KAS API requests.
 - **Delete by name and value.** Concurrent orders for the same name (a wildcard
   and its apex) share `_acme-challenge`. Matching the value removes only this
   challenge's record.
+- **Zone errors name the cause.** KAS answers `zone_not_found` when the
+  resolved zone is not a registered domain of the account, typically a
+  delegated subdomain. The error says so.
 - **`kasapi` instead of a local KAS client.** Up to 0.3 the webhook carried KAS
   code copied from lego. The shared library is tested against a fake KAS server
   and is used by the Terraform provider as well.

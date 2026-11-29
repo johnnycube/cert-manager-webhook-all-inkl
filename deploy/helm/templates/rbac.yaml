@@ -4,10 +4,7 @@ metadata:
   name: {{ include "allinkl-webhook.fullname" . }}
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    app: {{ include "allinkl-webhook.name" . }}
-    chart: {{ include "allinkl-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "allinkl-webhook.labels" . | nindent 4 }}
 ---
 # Grant the webhook permission to read the ConfigMap containing the Kubernetes
 # apiserver's requestheader-ca-certificate.
@@ -18,10 +15,7 @@ metadata:
   name: {{ include "allinkl-webhook.fullname" . }}:webhook-authentication-reader
   namespace: kube-system
   labels:
-    app: {{ include "allinkl-webhook.name" . }}
-    chart: {{ include "allinkl-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "allinkl-webhook.labels" . | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -39,10 +33,7 @@ kind: ClusterRoleBinding
 metadata:
   name: {{ include "allinkl-webhook.fullname" . }}:auth-delegator
   labels:
-    app: {{ include "allinkl-webhook.name" . }}
-    chart: {{ include "allinkl-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "allinkl-webhook.labels" . | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -59,10 +50,7 @@ kind: ClusterRole
 metadata:
   name: {{ include "allinkl-webhook.fullname" . }}:domain-solver
   labels:
-    app: {{ include "allinkl-webhook.name" . }}
-    chart: {{ include "allinkl-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "allinkl-webhook.labels" . | nindent 4 }}
 rules:
   - apiGroups:
       - {{ .Values.groupName }}
@@ -76,10 +64,7 @@ kind: ClusterRoleBinding
 metadata:
   name: {{ include "allinkl-webhook.fullname" . }}:domain-solver
   labels:
-    app: {{ include "allinkl-webhook.name" . }}
-    chart: {{ include "allinkl-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "allinkl-webhook.labels" . | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole

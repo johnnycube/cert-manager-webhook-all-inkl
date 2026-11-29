@@ -4,21 +4,16 @@ metadata:
   name: {{ include "allinkl-webhook.fullname" . }}
   namespace: {{ .Release.Namespace | quote }}
   labels:
-    app: {{ include "allinkl-webhook.name" . }}
-    chart: {{ include "allinkl-webhook.chart" . }}
-    release: {{ .Release.Name }}
-    heritage: {{ .Release.Service }}
+    {{- include "allinkl-webhook.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app: {{ include "allinkl-webhook.name" . }}
-      release: {{ .Release.Name }}
+      {{- include "allinkl-webhook.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        app: {{ include "allinkl-webhook.name" . }}
-        release: {{ .Release.Name }}
+        {{- include "allinkl-webhook.labels" . | nindent 8 }}
     spec:
       serviceAccountName: {{ include "allinkl-webhook.fullname" . }}
       securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -30,12 +25,15 @@ spec:
           args:
             - --tls-cert-file=/tls/tls.crt
             - --tls-private-key-file=/tls/tls.key
+            # An unprivileged port: the container runs as non-root without
+            # NET_BIND_SERVICE. The Service still exposes 443.
+            - --secure-port=8443
           env:
             - name: GROUP_NAME
               value: {{ .Values.groupName | quote }}
           ports:
             - name: https
-              containerPort: 443
+              containerPort: 8443
               protocol: TCP
           livenessProbe:
             httpGet:
@@ -56,15 +54,19 @@ spec:
         - name: certs
           secret:
             secretName: {{ include "allinkl-webhook.servingCertificate" . }}
-    {{- with .Values.nodeSelector }}
+      {{- with .Values.nodeSelector }}
       nodeSelector:
-{{ toYaml . | indent 8 }}
-    {{- end }}
-    {{- with .Values.affinity }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
       affinity:
-{{ toYaml . | indent 8 }}
-    {{- end }}
-    {{- with .Values.tolerations }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
       tolerations:
-{{ toYaml . | indent 8 }}
-    {{- end }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
