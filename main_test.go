@@ -26,7 +26,8 @@ var (
 )
 
 func TestRunsSuite(t *testing.T) {
-	fqdn = GetRandomString(20) + "." + zone
+	// A dotted relative name, as for a real subdomain certificate.
+	fqdn = "_acme-challenge." + GetRandomString(20) + "." + zone
 
 	solver := solver.New()
 	fixture := acmetest.NewFixture(solver,

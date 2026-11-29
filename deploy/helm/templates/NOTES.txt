@@ -1,0 +1,25 @@
+The all-inkl.com DNS-01 webhook is installed as {{ include "allinkl-webhook.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+Reference it from an Issuer or ClusterIssuer solver:
+
+  dns01:
+    webhook:
+      groupName: {{ .Values.groupName }}
+      solverName: allinkl
+      config:
+        usernameKeySecretRef: {name: allinkl-credentials, key: username}
+        passwordKeySecretRef: {name: allinkl-credentials, key: password}
+
+{{- if .Values.credentials }}
+
+The webhook may read these credential Secrets:
+{{- range .Values.credentials }}
+  {{ .namespace }}: {{ join ", " .secretNames }}
+{{- end }}
+{{- else }}
+
+No credential Secrets are granted (credentials: []). The webhook cannot read
+the KAS login until it may get the Secret: set credentials in the values, or
+grant the ServiceAccount {{ .Release.Namespace }}/{{ include "allinkl-webhook.fullname" . }}
+get on the Secret yourself. See the README.
+{{- end }}

@@ -68,11 +68,15 @@ func TestInitialize(t *testing.T) {
 func TestPresent(t *testing.T) {
 	var got map[string]any
 	withFakeKas(t, func(action string, params map[string]any) (string, string) {
-		if action != "add_dns_settings" {
+		switch action {
+		case "get_dns_settings":
+			return "", "empty_list"
+		case "add_dns_settings":
+			got = params
+			return `1`, ""
+		default:
 			return "", "unexpected_action_" + action
 		}
-		got = params
-		return `1`, ""
 	})
 
 	s := newTestSolver(kasSecret(map[string]string{"user": "w0123456", "pass": "secret"}))
@@ -123,6 +127,7 @@ func TestPresentAndCleanUpErrors(t *testing.T) {
 		{"secret missing", newTestSolver(), challengeRequest("_acme-challenge.example.com."), `failed to load secret "cert-manager/kas"`},
 		{"username key missing", newTestSolver(kasSecret(map[string]string{"pass": "secret"})), challengeRequest("_acme-challenge.example.com."), `no key "user"`},
 		{"password key missing", newTestSolver(kasSecret(map[string]string{"user": "w0123456"})), challengeRequest("_acme-challenge.example.com."), `no key "pass"`},
+		{"empty password", newTestSolver(kasSecret(map[string]string{"user": "w0123456", "pass": ""})), challengeRequest("_acme-challenge.example.com."), "login and password are required"},
 		{"fqdn outside zone", newTestSolver(good), challengeRequest("_acme-challenge.example.org."), "not within zone"},
 		{"kas rejects the call", newTestSolver(good), challengeRequest("_acme-challenge.example.com."), "unexpected_action_"},
 	}

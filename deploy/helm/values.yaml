@@ -12,6 +12,16 @@ groupName: acme.johanneskueber.com
 
 replicaCount: 1
 
+# Secrets the webhook may read the KAS credentials from. Each entry renders a
+# Role (get on exactly these Secrets) and a RoleBinding to the webhook's
+# ServiceAccount in that namespace. Use the Issuer's namespace for an Issuer
+# and the cluster resource namespace (cert-manager by default) for a
+# ClusterIssuer.
+credentials: []
+#  - namespace: cert-manager
+#    secretNames:
+#      - allinkl-credentials
+
 certManager:
   namespace: cert-manager
   serviceAccountName: cert-manager
@@ -31,23 +41,38 @@ service:
   type: ClusterIP
   port: 443
 
-resources: {}
-  # We usually recommend not to specify default resources and to leave this as a conscious
-  # choice for the user. This also increases chances charts run on environments with little
-  # resources, such as Minikube. If you do want to specify resources, uncomment the following
-  # lines, adjust them as necessary, and remove the curly braces after 'resources:'.
-  # limits:
-  #  cpu: 100m
-  #  memory: 128Mi
-  # requests:
-  #  cpu: 100m
-  #  memory: 128Mi
+# Sized for the webhook's idle footprint and the short bursts of a challenge.
+# No CPU limit: throttling would only slow down TLS handshakes with the API
+# server.
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
 
 nodeSelector: {}
 
 tolerations: []
 
 affinity: {}
+
+# Spread replicas across nodes or zones. Select the pods by the labels
+# app: allinkl-webhook and release: <release name>.
+topologySpreadConstraints: []
+#  - maxSkew: 1
+#    topologyKey: kubernetes.io/hostname
+#    whenUnsatisfiable: ScheduleAnyway
+#    labelSelector:
+#      matchLabels:
+#        app: allinkl-webhook
+#        release: allinkl-webhook
+
+# Rendered when enabled or when replicaCount is greater than 1. Set
+# maxUnavailable instead of minAvailable to use that form.
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
 
 podSecurityContext:
   runAsNonRoot: true

@@ -23,7 +23,7 @@ func dnsRecordXML(id, name, typ, data string) string {
 		"</item>"
 }
 
-func withFakeKas(t *testing.T, handler kasapitest.Handler) {
+func withFakeKas(t *testing.T, handler kasapitest.Handler) *kasapitest.Server {
 	t.Helper()
 	srv := kasapitest.New(t, handler)
 	kasAPIEndpoint = srv.APIURL()
@@ -32,12 +32,15 @@ func withFakeKas(t *testing.T, handler kasapitest.Handler) {
 		kasAPIEndpoint = ""
 		kasAuthEndpoint = ""
 	})
+	return srv
 }
 
 func TestUpsert(t *testing.T) {
 	var gotParams map[string]any
 	withFakeKas(t, func(action string, params map[string]any) (string, string) {
 		switch action {
+		case "get_dns_settings":
+			return dnsRecordXML("1", "_acme-challenge", "TXT", "other-challenge"), ""
 		case "add_dns_settings":
 			gotParams = params
 			return `12345`, ""
@@ -47,7 +50,7 @@ func TestUpsert(t *testing.T) {
 	})
 
 	a := NewAllinklClient()
-	err := a.upsert("w0123456", "secret", "example.com.", "_acme-challenge", "token-value")
+	err := a.upsert(t.Context(), "w0123456", "secret", "example.com.", "_acme-challenge", "token-value")
 	if err != nil {
 		t.Fatalf("upsert: %v", err)
 	}
@@ -82,7 +85,7 @@ func TestCleanup(t *testing.T) {
 	})
 
 	a := NewAllinklClient()
-	err := a.cleanup("w0123456", "secret", "example.com.", "_acme-challenge", "token-value")
+	err := a.cleanup(t.Context(), "w0123456", "secret", "example.com.", "_acme-challenge", "token-value")
 	if err != nil {
 		t.Fatalf("cleanup: %v", err)
 	}
@@ -98,7 +101,7 @@ func TestCleanupBadCredentials(t *testing.T) {
 	})
 
 	a := NewAllinklClient()
-	err := a.cleanup("w0123456", "wrong-password", "example.com.", "_acme-challenge", "token-value")
+	err := a.cleanup(t.Context(), "w0123456", "wrong-password", "example.com.", "_acme-challenge", "token-value")
 	if err == nil || !strings.Contains(err.Error(), "kas_login_incorrect") {
 		t.Fatalf("cleanup with bad credentials: err = %v, want kas_login_incorrect", err)
 	}

@@ -4,19 +4,46 @@ package solver
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/johnnycube/kasapi"
 )
 
-// AllinklClient creates and deletes TXT records through the KAS API; it opens a session per call.
-type AllinklClient struct{}
+// operationTimeout bounds one Present or CleanUp, Secret reads included.
+// kasapi waits out KAS flood delays and retries flood_protection faults inside
+// a call (up to 2+4+6 s), each HTTP request may take up to 60 s, and calls for
+// the same account queue behind each other on the shared client. Two minutes
+// covers a handshake, a list and a create with that slack; a hung KAS request
+// still fails the call, and cert-manager retries the challenge.
+const operationTimeout = 2 * time.Minute
 
-// NewAllinklClient returns an AllinklClient.
+// AllinklClient creates and deletes TXT records through the KAS API. It keeps
+// one kasapi.Client per KAS login — kasapi serializes calls and tracks the
+// flood delay per Client, and the session is reused across challenges. Present
+// and CleanUp for the same login also run one at a time, so two identical
+// challenges cannot both find no record and both create one.
+type AllinklClient struct {
+	mu      sync.Mutex
+	clients map[string]cachedClient // by KAS login
+}
+
+// cachedClient is a kasapi.Client and the cache key it was built for.
+type cachedClient struct {
+	key    string
+	client *kasapi.Client
+	ops    *sync.Mutex // serializes the lookup-then-write of upsert and cleanup
+}
+
+// NewAllinklClient returns an AllinklClient with an empty client cache.
 func NewAllinklClient() *AllinklClient {
-	return &AllinklClient{}
+	return &AllinklClient{clients: map[string]cachedClient{}}
 }
 
 // Endpoint overrides for tests; empty means the kasapi defaults.
@@ -25,10 +52,27 @@ var (
 	kasAuthEndpoint string
 )
 
-// newKasClient builds a kasapi client for the given credentials. Session
-// handling and KAS flood-protection delays are managed inside the client.
-func newKasClient(user, pass string) (*kasapi.Client, error) {
-	return kasapi.New(kasapi.Config{
+// clientKey identifies the configuration a kasapi.Client was built with. It
+// holds a SHA-256 digest of the password, never the password itself.
+func clientKey(user, pass string) string {
+	sum := sha256.Sum256([]byte(pass))
+	return strings.Join([]string{user, hex.EncodeToString(sum[:]), kasAPIEndpoint, kasAuthEndpoint}, "\x00")
+}
+
+// client returns the cached kasapi.Client for user, building it on first use
+// and replacing it when the password or the endpoints changed.
+func (a *AllinklClient) client(user, pass string) (*kasapi.Client, *sync.Mutex, error) {
+	key := clientKey(user, pass)
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	cached, ok := a.clients[user]
+	if ok && cached.key == key {
+		return cached.client, cached.ops, nil
+	}
+
+	client, err := kasapi.New(kasapi.Config{
 		Login:    user,
 		Password: pass,
 		// KAS accounts commonly have sha1 session auth disabled
@@ -37,54 +81,81 @@ func newKasClient(user, pass string) (*kasapi.Client, error) {
 		APIEndpoint:  kasAPIEndpoint,
 		AuthEndpoint: kasAuthEndpoint,
 	})
-}
-
-func (a *AllinklClient) upsert(user, pass, zone, name, key string) error {
-	client, err := newKasClient(user, pass)
 	if err != nil {
-		return fmt.Errorf("allinkl: %w", err)
+		return nil, nil, fmt.Errorf("allinkl: %w", err)
 	}
 
-	slog.Info("creating DNS TXT record", "zone", zone, "name", name)
+	if ok {
+		slog.Info("KAS credentials changed, replacing client", "login", user)
+	}
+	ops := &sync.Mutex{}
+	if ok {
+		ops = cached.ops // the account is the same; keep its writes serialized
+	}
+	a.clients[user] = cachedClient{key: key, client: client, ops: ops}
 
-	_, err = client.DNS.Create(context.Background(), kasapi.DNSRecord{
-		Zone: zone,
-		Name: name,
-		Type: "TXT",
-		Data: key,
-	})
+	return client, ops, nil
+}
+
+// wrapZoneErr adds context to a KAS error; a zone_not_found fault gets a hint
+// at the usual cause.
+func wrapZoneErr(op, zone string, err error) error {
+	if errors.Is(err, kasapi.ErrZoneNotFound) {
+		return fmt.Errorf("allinkl: %s: zone %q is not hosted in this KAS account; "+
+			"the resolved zone must be a registered domain of the account, not a subdomain: %w", op, zone, err)
+	}
+	return fmt.Errorf("allinkl: %s: %w", op, err)
+}
+
+// txtRecord is the challenge record name=key in zone.
+func txtRecord(zone, name, key string) kasapi.DNSRecord {
+	return kasapi.DNSRecord{Zone: zone, Name: name, Type: "TXT", Data: key}
+}
+
+// upsert creates the TXT record name=key in zone unless it already exists, so
+// a repeated Present for the same challenge adds no duplicate.
+func (a *AllinklClient) upsert(ctx context.Context, user, pass, zone, name, key string) error {
+	client, ops, err := a.client(user, pass)
 	if err != nil {
-		return fmt.Errorf("allinkl: %w", err)
+		return err
+	}
+	ops.Lock()
+	defer ops.Unlock()
+
+	slog.Info("ensuring DNS TXT record", "zone", zone, "name", name)
+
+	if _, err := client.DNS.Ensure(ctx, txtRecord(zone, name, key)); err != nil {
+		return wrapZoneErr("ensure dns record", zone, err)
 	}
 
 	return nil
 }
 
-func (a *AllinklClient) cleanup(user, pass, zone, name, key string) error {
-	client, err := newKasClient(user, pass)
+// cleanup deletes the TXT records name=key in zone. It matches on name AND
+// value so it only deletes the record this challenge created, never a
+// concurrent challenge's record (a wildcard and its apex share a name). A
+// record that is already gone counts as deleted.
+func (a *AllinklClient) cleanup(ctx context.Context, user, pass, zone, name, key string) error {
+	client, ops, err := a.client(user, pass)
 	if err != nil {
-		return fmt.Errorf("allinkl: %w", err)
+		return err
 	}
+	ops.Lock()
+	defer ops.Unlock()
 
-	ctx := context.Background()
-
-	records, err := client.DNS.List(ctx, zone)
+	records, err := client.DNS.Find(ctx, zone, txtRecord(zone, name, key))
 	if err != nil {
-		return fmt.Errorf("allinkl: get dns settings: %w", err)
+		return wrapZoneErr("get dns settings", zone, err)
 	}
 
 	for _, r := range records {
-		if !strings.EqualFold(r.Type, "TXT") {
-			continue
-		}
-
-		// Match on name AND value so we only delete the record this
-		// challenge created, never a concurrent challenge's record.
-		if r.Name == name && r.Data == key {
-			slog.Info("deleting DNS TXT record", "zone", zone, "name", name)
-			if err := client.DNS.Delete(ctx, r.ID); err != nil {
-				return fmt.Errorf("allinkl: %w", err)
-			}
+		slog.Info("deleting DNS TXT record", "zone", zone, "name", name)
+		err := client.DNS.Delete(ctx, r.ID)
+		switch {
+		case errors.Is(err, kasapi.ErrNotFound):
+			slog.Info("DNS TXT record already deleted", "zone", zone, "name", name)
+		case err != nil:
+			return fmt.Errorf("allinkl: %w", err)
 		}
 	}
 
