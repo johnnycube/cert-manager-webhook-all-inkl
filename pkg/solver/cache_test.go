@@ -154,14 +154,7 @@ func TestCreateZoneNotFoundHint(t *testing.T) {
 	}
 }
 
-func TestClientCacheKey(t *testing.T) {
-	if clientKey("w0123456", "secret") == clientKey("w0123456", "other") {
-		t.Error("clientKey is the same for different passwords")
-	}
-	if key := clientKey("w0123456", "secret"); strings.Contains(key, "secret") {
-		t.Errorf("clientKey %q contains the plaintext password", key)
-	}
-
+func TestClientCache(t *testing.T) {
 	a := NewAllinklClient()
 	first, _, err := a.client("w0123456", "secret")
 	if err != nil {

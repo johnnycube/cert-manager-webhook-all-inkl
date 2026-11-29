@@ -4,12 +4,10 @@ package solver
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -34,9 +32,12 @@ type AllinklClient struct {
 	clients map[string]cachedClient // by KAS login
 }
 
-// cachedClient is a kasapi.Client and the cache key it was built for.
+// cachedClient is a kasapi.Client and the configuration it was built with.
+// The password is held in memory only, as the kasapi.Client holds it anyway.
 type cachedClient struct {
-	key    string
+	pass   string
+	apiEP  string
+	authEP string
 	client *kasapi.Client
 	ops    *sync.Mutex // serializes the lookup-then-write of upsert and cleanup
 }
@@ -52,23 +53,21 @@ var (
 	kasAuthEndpoint string
 )
 
-// clientKey identifies the configuration a kasapi.Client was built with. It
-// holds a SHA-256 digest of the password, never the password itself.
-func clientKey(user, pass string) string {
-	sum := sha256.Sum256([]byte(pass))
-	return strings.Join([]string{user, hex.EncodeToString(sum[:]), kasAPIEndpoint, kasAuthEndpoint}, "\x00")
+// matches reports whether c was built with pass and the current endpoints.
+// The password compares in constant time.
+func (c cachedClient) matches(pass string) bool {
+	return subtle.ConstantTimeCompare([]byte(c.pass), []byte(pass)) == 1 &&
+		c.apiEP == kasAPIEndpoint && c.authEP == kasAuthEndpoint
 }
 
 // client returns the cached kasapi.Client for user, building it on first use
 // and replacing it when the password or the endpoints changed.
 func (a *AllinklClient) client(user, pass string) (*kasapi.Client, *sync.Mutex, error) {
-	key := clientKey(user, pass)
-
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	cached, ok := a.clients[user]
-	if ok && cached.key == key {
+	if ok && cached.matches(pass) {
 		return cached.client, cached.ops, nil
 	}
 
@@ -92,7 +91,10 @@ func (a *AllinklClient) client(user, pass string) (*kasapi.Client, *sync.Mutex, 
 	if ok {
 		ops = cached.ops // the account is the same; keep its writes serialized
 	}
-	a.clients[user] = cachedClient{key: key, client: client, ops: ops}
+	a.clients[user] = cachedClient{
+		pass: pass, apiEP: kasAPIEndpoint, authEP: kasAuthEndpoint,
+		client: client, ops: ops,
+	}
 
 	return client, ops, nil
 }

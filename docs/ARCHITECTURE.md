@@ -52,8 +52,8 @@ that a hung request fails the challenge and cert-manager retries it.
   a restart between `Present` and `CleanUp` is harmless. The only state is a
   kasapi client per KAS login: kasapi serializes calls and tracks the flood
   delay per client, and the session is reused instead of a handshake per
-  call. The cache key holds the login and a SHA-256 digest of the password;
-  a changed password replaces the client.
+  call. The cache is keyed by login; a changed password (compared in constant
+  time, held in memory like the client's own copy) replaces the client.
 - Credentials live only in Kubernetes Secrets. The webhook reads them per call
   with its ServiceAccount and never logs them. The RBAC for that Secret comes
   from the chart's `credentials` value or is granted by hand (see the
