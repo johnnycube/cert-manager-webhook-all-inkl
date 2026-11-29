@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 Format: Keep a Changelog. Versioning: Semantic Versioning. Entries up to 0.4.2
 are taken from the GitHub release notes.
 
-## [Unreleased]
+## [0.5.0] - 2026-11-29
 
 ### Added
 
