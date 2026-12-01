@@ -28,18 +28,14 @@ certManager:
 
 image:
   repository: ghcr.io/johnnycube/cert-manager-webhook-all-inkl
-  # Leave empty to track the chart's appVersion (kept in sync automatically on
-  # release). Set explicitly to pin a specific tag or an immutable digest, e.g.
+  # Leave empty to track the chart's appVersion (bumped together with the chart
+  # version on release). Set explicitly to pin a specific tag or an immutable digest, e.g.
   # "v0.4.0@sha256:...".
   tag: ""
   pullPolicy: IfNotPresent
 
 nameOverride: ""
 fullnameOverride: ""
-
-service:
-  type: ClusterIP
-  port: 443
 
 # Sized for the webhook's idle footprint and the short bursts of a challenge.
 # No CPU limit: throttling would only slow down TLS handshakes with the API

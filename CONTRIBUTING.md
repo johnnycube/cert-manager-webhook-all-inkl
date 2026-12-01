@@ -19,7 +19,22 @@ and secret scans, the build and `fleetlint check`. CI runs the same target.
 
 The cert-manager conformance suite needs envtest binaries and a real KAS
 account and writes real DNS records — it is opt-in, see
-[testdata/allinkl/README.md](testdata/allinkl/README.md).
+[testdata/allinkl/README.md](testdata/allinkl/README.md). It runs by hand
+before each release.
+
+## Releases
+
+Image and chart share one version: the chart's `version`, tagged
+`v<version>`. On a clean, up-to-date `main`:
+
+1. Bump `version` and `appVersion` in `deploy/helm/Chart.yaml`, the
+   `--version` in the README, and turn `## [Unreleased]` in `CHANGELOG.md`
+   into `## [<version>] - <date>`.
+2. Run the conformance suite against a live KAS zone.
+3. `make release CONFORMANCE=passed` runs `make check` and signs the tag;
+   `git push origin v<version>` publishes the image and the chart, and
+   `release.yaml` creates the GitHub Release from the CHANGELOG section once
+   both are published.
 
 ## Pull requests
 

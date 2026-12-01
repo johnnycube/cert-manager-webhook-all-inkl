@@ -1,21 +1,43 @@
 # cert-manager-webhook-all-inkl
-A [cert-manager](https://cert-manager.io/) [webhook](https://cert-manager.io/docs/concepts/webhook/) for [all-inkl.com](https://all-inkl.com/) hosting
 
-The library is based on the [official example](https://github.com/cert-manager/webhook-example) from cert-manager.
+A [cert-manager](https://cert-manager.io/) DNS-01
+[webhook solver](https://cert-manager.io/docs/configuration/acme/dns01/webhook/)
+for zones hosted at [all-inkl.com](https://all-inkl.com/). It creates the
+`_acme-challenge` TXT records through the KAS API and removes them after
+validation. It is based on cert-manager's
+[webhook example](https://github.com/cert-manager/webhook-example).
 
 ## How to use
 
-The webhook is meant to be run on a kubernetes cluster. It uses kubernetes apis to register a webhook and will not work without.
+The webhook runs in a Kubernetes cluster next to cert-manager — it registers
+as an extension API server and does not work outside a cluster.
 
 ### Deploy with Helm
 
-An OCI helm chart is published as part of the [ghcr packages](https://github.com/johnnycube/cert-manager-webhook-all-inkl/pkgs/container/allinkl-webhook)
-
-To install use your favourite helm tool:
+The chart is published as an OCI artifact on
+[ghcr.io](https://github.com/johnnycube/cert-manager-webhook-all-inkl/pkgs/container/allinkl-webhook):
 
 ```bash
-helm install allinkl-webhook oci://ghcr.io/johnnycube/allinkl-webhook --version 0.5.0
+helm install allinkl-webhook oci://ghcr.io/johnnycube/allinkl-webhook --version 1.0.0
 ```
+
+### Verify the image and the chart
+
+Image and chart are signed with cosign (keyless, GitHub OIDC) by the release
+workflow of the tag:
+
+```bash
+cosign verify ghcr.io/johnnycube/cert-manager-webhook-all-inkl:v1.0.0 \
+  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/docker.yaml@refs/tags/v1.0.0' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+cosign verify ghcr.io/johnnycube/allinkl-webhook:1.0.0 \
+  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/helm.yaml@refs/tags/v1.0.0' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The image tags are `vX.Y.Z`, the floating `vX.Y` and `vX`, and `latest` for
+the newest release. Builds from `main` carry only `sha-<commit>` tags.
 
 ### Create (Cluster-) Issuer and Certificate
 
@@ -135,7 +157,11 @@ subjects:
 
 ## Use with Ingress / Gateway API
 
-Cert manager can automate the creation of certificates when used in conjuntion with the [Gateway API](https://gateway-api.sigs.k8s.io/). To use this feature your gateway needs to be annotated with a cert-manager specific annotation. Also don't forget to activate the [gateway API support](https://cert-manager.io/docs/usage/gateway/) of cert-manager - deactivated by default on older versions.
+cert-manager creates certificates for annotated
+[Gateway API](https://gateway-api.sigs.k8s.io/) Gateways — and for Ingresses
+the same way. The annotation names the issuer; cert-manager's
+[Gateway support](https://cert-manager.io/docs/usage/gateway/) must be
+enabled, which older cert-manager versions do not do by default.
 
 ```yaml
 ---
@@ -148,7 +174,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: allinkl-issuer # or Issuer with annotation: cert-manager.io/issuer
 spec:
-  gatewayClassName: traefik # adept to your gwc
+  gatewayClassName: traefik # your GatewayClass
   listeners:
     - name: https
       protocol: HTTPS
@@ -165,12 +191,51 @@ spec:
           from: All
 ```
 
-## Road to 1.0
+## Compatibility
 
-* [x] Add (unit) tests
-* [x] Ensure that the cert-manager testsuite is running
-* [x] Proper documentation / README.md
-* [x] Describe solution RBAC for ServiceAccount in Helm
+Built and tested against cert-manager 1.21 and the Kubernetes 1.36 client
+libraries (`k8s.io/* v0.36`). The chart uses only GA APIs — the newest is
+`policy/v1` for the PodDisruptionBudget, so Kubernetes 1.21 or later — and
+cert-manager's `cert-manager.io/v1` for the webhook's serving certificate.
+The chart sets no `kubeVersion`; older clusters are not tested.
+
+The cert-manager conformance suite runs against a live KAS zone before each
+release, see [testdata/allinkl/README.md](testdata/allinkl/README.md). The
+webhook has run in production since 0.x.
+
+## Versioning
+
+Releases follow [Semantic Versioning](https://semver.org/). Image and chart
+share one version: chart `1.2.3` deploys image `v1.2.3`, and the Git tag is
+`v1.2.3`. A major release is needed for any of these:
+
+- **Solver config** — the field names `usernameKeySecretRef` and
+  `passwordKeySecretRef` and the strict decoding of them.
+- **Solver identity** — `solverName: allinkl` and the default `groupName`
+  `acme.johanneskueber.com`. Issuers reference both.
+- **Chart values** — removing or renaming a key. New keys are additions.
+- **Resource names** — the names the chart generates from the release name,
+  including the serving certificate (`<fullname>-webhook-tls`) and the CA
+  (`<fullname>-ca`).
+- **Selector labels** — `app` and `release`. The Deployment selector is
+  immutable, so a change breaks `helm upgrade`.
+- **Supported versions** — raising the cert-manager or Kubernetes floor above.
+
+Not covered: the Go packages (all under `internal/`), the log format, and the
+container's internal port and flags — the chart sets those.
+
+## Upgrading to 1.0
+
+Two changes can stop an upgrade from 0.5:
+
+- **`service.type` and `service.port` are gone.** The Service is a fixed
+  ClusterIP on 443 — the APIService always dials 443, so any other port broke
+  the webhook. The values schema rejects unknown keys: delete the `service:`
+  block from your values before `helm upgrade`.
+- **The solver config is decoded strictly.** An unknown or misspelled field
+  in an Issuer's `webhook.config` now fails the challenge with
+  `unknown field "…"` instead of being ignored. Check your Issuers for stray
+  fields before upgrading.
 
 ## Attributions
 

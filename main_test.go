@@ -17,7 +17,7 @@ import (
 
 	acmetest "github.com/cert-manager/cert-manager/test/acme"
 
-	"github.com/johnnycube/cert-manager-webhook-all-inkl/pkg/solver"
+	"github.com/johnnycube/cert-manager-webhook-all-inkl/internal/solver"
 )
 
 var (

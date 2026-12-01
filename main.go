@@ -11,7 +11,7 @@ import (
 	"strings"
 
 	"github.com/cert-manager/cert-manager/pkg/acme/webhook/cmd"
-	"github.com/johnnycube/cert-manager-webhook-all-inkl/pkg/solver"
+	"github.com/johnnycube/cert-manager-webhook-all-inkl/internal/solver"
 )
 
 func main() {
