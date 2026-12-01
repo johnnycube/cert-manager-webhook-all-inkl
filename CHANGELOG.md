@@ -6,6 +6,13 @@ are taken from the GitHub release notes.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
+The first stable release. The issuer config, `solverName`, the default
+`groupName`, the chart values and the image tags follow semantic versioning
+from here on; the README's Versioning section lists what counts as breaking.
+The cert-manager DNS01 conformance suite passed against a live KAS zone.
+
 ### Breaking
 
 - Chart values `service.type` and `service.port` are removed. The Service is a
@@ -202,7 +209,11 @@ are taken from the GitHub release notes.
 
 - First working release: normal domains, wildcards and sub-subdomains.
 
-[Unreleased]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.5...HEAD
+[Unreleased]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.5.0...v1.0.0
+[0.5.0]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.7...v0.5.0
+[0.4.7]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.6...v0.4.7
+[0.4.6]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.5...v0.4.6
 [0.4.5]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.4...v0.4.5
 [0.4.4]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/johnnycube/cert-manager-webhook-all-inkl/compare/v0.4.2...v0.4.3
