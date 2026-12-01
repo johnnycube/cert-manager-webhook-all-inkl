@@ -1,0 +1,97 @@
+name: Create GitHub Release
+
+# A v* tag publishes the image (docker.yaml) and the chart (helm.yaml). This
+# workflow waits for both runs of the tag to succeed, then creates the GitHub
+# Release from the tag's CHANGELOG section plus the cosign verify commands —
+# so a release exists only for artifacts that were actually published.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  github-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write        # create the release
+      actions: read          # watch the image and chart runs of this tag
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Wait for the image and chart runs of this tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for wf in docker.yaml helm.yaml; do
+            id=""
+            for _ in $(seq 1 30); do
+              id=$(gh run list --workflow "$wf" --event push --branch "$TAG" \
+                --json databaseId,headSha \
+                -q "map(select(.headSha == \"$SHA\")) | .[0].databaseId // empty")
+              test -n "$id" && break
+              sleep 10
+            done
+            test -n "$id" || { echo "no $wf run for $TAG"; exit 1; }
+            gh run watch "$id" --exit-status --interval 30 >/dev/null
+            echo "$wf run $id succeeded"
+          done
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          version=${TAG#v}
+          awk -v v="$version" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on && /^[[:space:]]*$/ { blank++; next }
+            on { if (seen) while (blank-- > 0) print ""; blank = 0; seen = 1; print }
+          ' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          chart=$(awk '/^name:/{print $2}' deploy/helm/Chart.yaml)
+          wf="https://github.com/${REPO}/.github/workflows"
+          cat >> notes.md <<EOF
+
+          ## Verify
+
+          Image:
+
+              cosign verify ghcr.io/${REPO}:${TAG} \\
+                --certificate-identity '${wf}/docker.yaml@refs/tags/${TAG}' \\
+                --certificate-oidc-issuer https://token.actions.githubusercontent.com
+
+          Chart:
+
+              cosign verify ghcr.io/${OWNER}/${chart}:${version} \\
+                --certificate-identity '${wf}/helm.yaml@refs/tags/${TAG}' \\
+                --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          EOF
+          cat notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          prerelease=()
+          case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes-file notes.md "${prerelease[@]}"

@@ -16,10 +16,13 @@ import (
 
 // operationTimeout bounds one Present or CleanUp, Secret reads included.
 // kasapi waits out KAS flood delays and retries flood_protection faults inside
-// a call (up to 2+4+6 s), each HTTP request may take up to 60 s, and calls for
-// the same account queue behind each other on the shared client. Two minutes
-// covers a handshake, a list and a create with that slack; a hung KAS request
-// still fails the call, and cert-manager retries the challenge.
+// a call (up to 2+4+6 s), each KAS HTTP request may take up to 60 s, and calls
+// for the same account queue behind each other on the shared client. The
+// Kubernetes API server proxies the call and stops waiting after about 60 s,
+// so a slow call reaches cert-manager as a timeout while it keeps running here
+// — on purpose: Present and CleanUp are idempotent and serialized per login,
+// so the retry finds the record already created or already gone. Two minutes
+// lets a queued call finish that way; a hung KAS request still ends.
 const operationTimeout = 2 * time.Minute
 
 // AllinklClient creates and deletes TXT records through the KAS API. It keeps

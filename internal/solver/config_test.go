@@ -17,6 +17,9 @@ func TestLoadConfig(t *testing.T) {
 	}{
 		{"valid", `{"usernameKeySecretRef":{"name":"kas","key":"user"},"passwordKeySecretRef":{"name":"kas","key":"pass"}}`, ""},
 		{"malformed json", `{`, "error decoding solver config"},
+		{"unknown top-level field", `{"usernameKeySecretRef":{"name":"kas","key":"user"},"passwordSecretRef":{"name":"kas","key":"pass"}}`, `unknown field "passwordSecretRef"`},
+		{"unknown nested field", `{"usernameKeySecretRef":{"name":"kas","key":"user","namespace":"x"},"passwordKeySecretRef":{"name":"kas","key":"pass"}}`, `unknown field "namespace"`},
+		{"trailing data", `{"usernameKeySecretRef":{"name":"kas","key":"user"},"passwordKeySecretRef":{"name":"kas","key":"pass"}} {}`, "trailing data"},
 		{"username key missing", `{"usernameKeySecretRef":{"name":"kas"},"passwordKeySecretRef":{"name":"kas","key":"pass"}}`, "usernameKeySecretRef"},
 		{"password name missing", `{"usernameKeySecretRef":{"name":"kas","key":"user"},"passwordKeySecretRef":{"key":"pass"}}`, "passwordKeySecretRef"},
 	}

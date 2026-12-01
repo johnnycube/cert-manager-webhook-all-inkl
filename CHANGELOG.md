@@ -4,6 +4,43 @@ All notable changes to this project are documented here.
 Format: Keep a Changelog. Versioning: Semantic Versioning. Entries up to 0.4.2
 are taken from the GitHub release notes.
 
+## [Unreleased]
+
+### Breaking
+
+- Chart values `service.type` and `service.port` are removed. The Service is a
+  fixed ClusterIP on 443 — the APIService always dials 443, so any other port
+  broke the webhook, and an extension API server needs no NodePort or
+  LoadBalancer. The values schema rejects unknown keys: delete `service:` from
+  your values before upgrading.
+- The solver config is decoded strictly. An unknown or misspelled field in an
+  Issuer's `webhook.config` fails the challenge with `unknown field "…"`
+  instead of being ignored — check your Issuers for stray fields before
+  upgrading.
+
+### Added
+
+- README sections on compatibility (built against cert-manager 1.21 and the
+  Kubernetes 1.36 libraries; Kubernetes 1.21 or later), versioning — what
+  counts as a breaking change from 1.0 on — upgrading to 1.0, and verifying
+  image and chart with cosign.
+- A GitHub Release is created for each tag once image and chart are
+  published, from the tag's CHANGELOG section plus the cosign verify
+  commands.
+- Image tags `vX.Y` and `vX` follow the newest release of that line.
+
+### Changed
+
+- `latest` points to the newest release instead of the last build from
+  `main`. Builds from `main` carry only `sha-<commit>` tags; the floating
+  `main` tag is no longer published.
+- The solver package moved to `internal/solver`. The module exports no Go
+  API.
+- `make release` requires `CONFORMANCE=passed` — the conformance suite runs
+  against a live KAS zone before each release.
+- The comment on the two-minute `operationTimeout` and the architecture notes
+  explain how it relates to the API server's 60-second proxy timeout.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added

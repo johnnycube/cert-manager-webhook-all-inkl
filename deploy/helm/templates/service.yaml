@@ -5,10 +5,12 @@ metadata:
   namespace: {{ .Release.Namespace | quote }}
   labels:
     {{- include "allinkl-webhook.labels" . | nindent 4 }}
+{{- /* Fixed ClusterIP on 443: the APIService sets no port, so the API server
+dials 443. Nothing else talks to the webhook. */}}
 spec:
-  type: {{ .Values.service.type }}
+  type: ClusterIP
   ports:
-    - port: {{ .Values.service.port }}
+    - port: 443
       targetPort: https
       protocol: TCP
       name: https

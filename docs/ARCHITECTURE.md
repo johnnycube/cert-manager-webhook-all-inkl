@@ -12,7 +12,7 @@ into KAS API requests.
   the port of `--secure-port` (8443 in the chart — unprivileged, so the
   non-root container needs no `NET_BIND_SERVICE`; the Service maps 443 to it),
   registers it under `GROUP_NAME` and dispatches challenges to the solver.
-- **`pkg/solver`** — the solver. `solver.go` implements `Present`, `CleanUp`
+- **`internal/solver`** — the solver. `solver.go` implements `Present`, `CleanUp`
   and `Initialize`; `config.go` decodes the per-Issuer config; `client.go`
   creates and deletes TXT records through
   [kasapi](https://github.com/johnnycube/kasapi) and keeps one kasapi client
@@ -42,9 +42,12 @@ into KAS API requests.
    deleted.
 
 Each `Present` and `CleanUp` runs under a two-minute deadline
-(`operationTimeout`) that covers the Secret reads and the KAS calls — long
-enough for flood delays and calls queued on the same account, short enough
-that a hung request fails the challenge and cert-manager retries it.
+(`operationTimeout`) that covers the Secret reads and the KAS calls. The
+Kubernetes API server, which proxies the call, stops waiting after about 60 s,
+so cert-manager sees a slow call as a timeout and retries the challenge while
+the webhook finishes the call. That is safe — `Present` and `CleanUp` are
+idempotent and serialized per login, so the retry finds the record already
+created or already gone. The deadline only ends a hung KAS request.
 
 ## Boundaries
 

@@ -5,6 +5,7 @@
 package solver
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,14 +33,20 @@ func (c *Config) validate() error {
 	return nil
 }
 
-// loadConfig is a small helper function that decodes JSON configuration into
-// the typed config struct and validates it.
+// loadConfig decodes the solver config strictly and validates it. Unknown
+// fields are an error — a misspelled key would otherwise be dropped silently
+// and surface later as a missing Secret reference.
 func loadConfig(cfgJSON *extapi.JSON) (*Config, error) {
 	cfg := Config{}
 
 	if cfgJSON != nil {
-		if err := json.Unmarshal(cfgJSON.Raw, &cfg); err != nil {
-			return &cfg, fmt.Errorf("error decoding solver config: %w", err)
+		dec := json.NewDecoder(bytes.NewReader(cfgJSON.Raw))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&cfg); err != nil {
+			return &cfg, fmt.Errorf("error decoding solver config (allowed fields: usernameKeySecretRef, passwordKeySecretRef): %w", err)
+		}
+		if dec.More() {
+			return &cfg, errors.New("error decoding solver config: trailing data after the JSON object")
 		}
 	}
 

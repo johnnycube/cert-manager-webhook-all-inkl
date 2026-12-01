@@ -90,11 +90,12 @@ check-fast: ## before every commit (< 30 s)
 check: lint test cover audit build ## definition of green (< 10 min)
 	fleetlint check --fail-on error
 
-release: ## on a clean main whose Chart.yaml version is new: check, then sign tag v<chart version>; pushing the tag publishes image and chart
+release: ## on a clean main whose Chart.yaml version is new and after the conformance suite passed (CONFORMANCE=passed): check, then sign tag v<chart version>; pushing the tag publishes image, chart and GitHub Release
+	@test "$(CONFORMANCE)" = passed || { echo "run the conformance suite against a live KAS zone first (testdata/allinkl/README.md), then: make release CONFORMANCE=passed"; exit 1; }
 	@test -z "$$(git status --porcelain)" || { echo "dirty tree"; exit 1; }
 	@test "$$(git branch --show-current)" = "$(MAIN_BRANCH)" || { echo "not on $(MAIN_BRANCH)"; exit 1; }
 	@! git rev-parse -q --verify "refs/tags/v$(CHART_SEMVER)" >/dev/null || { echo "v$(CHART_SEMVER) exists: bump $(CHART)/Chart.yaml first"; exit 1; }
 	@grep -q "^## \[$(CHART_SEMVER)\]" CHANGELOG.md || { echo "CHANGELOG.md has no section for $(CHART_SEMVER)"; exit 1; }
 	$(MAKE) check
 	git tag -s "v$(CHART_SEMVER)" -m "v$(CHART_SEMVER)"
-	@echo "tagged v$(CHART_SEMVER) — push with: git push origin v$(CHART_SEMVER)"
+	@echo "tagged v$(CHART_SEMVER) — push with: git push origin v$(CHART_SEMVER) (release.yaml creates the GitHub Release once image and chart are published)"

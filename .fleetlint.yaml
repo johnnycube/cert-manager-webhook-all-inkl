@@ -4,6 +4,15 @@ extends:
   - fleetlint:recommended
 facts:
   visibility: public   # as the forge reported it at init; update it if the repository changes hands
+  # Pinned because detection counts release.yaml as publishing release files:
+  # it only writes the GitHub Release notes and attaches no files.
+  artifacts:
+    - kind: image
+      name: ghcr.io/johnnycube/cert-manager-webhook-all-inkl
+      workflows: [.github/workflows/docker.yaml]
+    - kind: helm-chart
+      name: deploy/helm
+      workflows: [.github/workflows/helm.yaml]
 # discovered: stacks=[go] forge=github visibility=public tier=1 (default) layout=single release=yes taskrunner=none container=none
 # Facts are re-detected on every run; pin one under `facts:` only when detection is wrong.
 exceptions:
