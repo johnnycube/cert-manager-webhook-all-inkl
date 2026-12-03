@@ -242,8 +242,22 @@ helm upgrade allinkl-webhook oci://ghcr.io/johnnycube/charts/cert-manager-webhoo
   --version 1.1.0 -n cert-manager -f your-values.yaml
 ```
 
-Point Flux, Argo CD or Renovate at the new chart URL the same way. The old
+Point Argo CD or Renovate at the new chart URL the same way. The old
 `allinkl-webhook` package stays at 1.0.0 and gets no new versions.
+
+**Flux** treats a changed chart name as a reason to reinstall: by default the
+helm-controller uninstalls the release and installs it again, and the same
+happens when you rename the `HelmRelease` object. Nothing is lost — resource
+names stay the same, and the webhook's CA and serving certificate are issued
+again if cert-manager removed their Secrets — but DNS-01 challenges cannot be
+solved until the webhook is back. To upgrade in place
+instead, keep the `HelmRelease` name and set:
+
+```yaml
+spec:
+  upgrade:
+    chartNameChangeStrategy: InPlaceUpdate
+```
 
 ## Upgrading to 1.0
 
