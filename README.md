@@ -15,11 +15,16 @@ as an extension API server and does not work outside a cluster.
 ### Deploy with Helm
 
 The chart is published as an OCI artifact on
-[ghcr.io](https://github.com/johnnycube/cert-manager-webhook-all-inkl/pkgs/container/allinkl-webhook):
+[ghcr.io](https://github.com/johnnycube/cert-manager-webhook-all-inkl/pkgs/container/charts%2Fcert-manager-webhook-all-inkl):
 
 ```bash
-helm install allinkl-webhook oci://ghcr.io/johnnycube/allinkl-webhook --version 1.0.0
+helm install allinkl-webhook oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl --version 1.1.0
 ```
+
+Up to 1.0.0 the chart was published as
+`oci://ghcr.io/johnnycube/allinkl-webhook`. That package gets no new
+versions; see [Upgrading to 1.1](#upgrading-to-11) to move an existing
+release.
 
 ### Verify the image and the chart
 
@@ -27,12 +32,12 @@ Image and chart are signed with cosign (keyless, GitHub OIDC) by the release
 workflow of the tag:
 
 ```bash
-cosign verify ghcr.io/johnnycube/cert-manager-webhook-all-inkl:v1.0.0 \
-  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/docker.yaml@refs/tags/v1.0.0' \
+cosign verify ghcr.io/johnnycube/cert-manager-webhook-all-inkl:v1.1.0 \
+  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/docker.yaml@refs/tags/v1.1.0' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
-cosign verify ghcr.io/johnnycube/allinkl-webhook:1.0.0 \
-  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/helm.yaml@refs/tags/v1.0.0' \
+cosign verify ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl:1.1.0 \
+  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/helm.yaml@refs/tags/v1.1.0' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
@@ -223,6 +228,22 @@ share one version: chart `1.2.3` deploys image `v1.2.3`, and the Git tag is
 
 Not covered: the Go packages (all under `internal/`), the log format, and the
 container's internal port and flags — the chart sets those.
+
+## Upgrading to 1.1
+
+The chart is renamed from `allinkl-webhook` to `cert-manager-webhook-all-inkl`
+and moved to `oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl`,
+so that its name says which webhook it is. Resource names, selector labels and
+values are unchanged, so an existing release upgrades in place — only the
+chart reference changes:
+
+```bash
+helm upgrade allinkl-webhook oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl \
+  --version 1.1.0 -n cert-manager -f your-values.yaml
+```
+
+Point Flux, Argo CD or Renovate at the new chart URL the same way. The old
+`allinkl-webhook` package stays at 1.0.0 and gets no new versions.
 
 ## Upgrading to 1.0
 

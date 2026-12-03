@@ -79,7 +79,7 @@ jobs:
 
           Chart:
 
-              cosign verify ghcr.io/${OWNER}/${chart}:${version} \\
+              cosign verify ghcr.io/${OWNER}/charts/${chart}:${version} \\
                 --certificate-identity '${wf}/helm.yaml@refs/tags/${TAG}' \\
                 --certificate-oidc-issuer https://token.actions.githubusercontent.com
           EOF
