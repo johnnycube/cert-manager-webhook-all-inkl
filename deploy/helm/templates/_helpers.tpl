@@ -1,9 +1,17 @@
 {{/* vim: set filetype=mustache: */}}
 {{/*
+The base name of every resource and of the selector label app. It was the
+chart name until 1.0; the chart is published as cert-manager-webhook-all-inkl
+since 1.1, but the selector is immutable and resource names are covered by the
+versioning promise, so the old name stays fixed here.
+*/}}
+{{- define "allinkl-webhook.baseName" -}}allinkl-webhook{{- end -}}
+
+{{/*
 Expand the name of the chart.
 */}}
 {{- define "allinkl-webhook.name" -}}
-{{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
+{{- default (include "allinkl-webhook.baseName" .) .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/*
@@ -15,7 +23,7 @@ If release name contains chart name it will be used as a full name.
 {{- if .Values.fullnameOverride -}}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- else -}}
-{{- $name := default .Chart.Name .Values.nameOverride -}}
+{{- $name := default (include "allinkl-webhook.baseName" .) .Values.nameOverride -}}
 {{- if contains $name .Release.Name -}}
 {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
 {{- else -}}

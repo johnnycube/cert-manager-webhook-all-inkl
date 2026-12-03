@@ -1,5 +1,5 @@
 apiVersion: v2
-name: allinkl-webhook
+name: cert-manager-webhook-all-inkl
 description: Helm chart for a cert-manager DNS-01 webhook solver for all-inkl.com
 type: application
 

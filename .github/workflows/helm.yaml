@@ -84,10 +84,12 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          out=$(helm push "dist/${CHART}-${VERSION}.tgz" "oci://ghcr.io/${OWNER}" 2>&1)
+          # Charts live under charts/, apart from the image of the same name.
+          # Until 1.0.0 the chart was ghcr.io/<owner>/allinkl-webhook.
+          out=$(helm push "dist/${CHART}-${VERSION}.tgz" "oci://ghcr.io/${OWNER}/charts" 2>&1)
           echo "$out"
           digest=$(awk '/^Digest:/{print $2}' <<<"$out")
           test -n "$digest"
           printf '%s' "$TOKEN" | cosign login ghcr.io -u "$ACTOR" --password-stdin
-          cosign sign --yes "ghcr.io/${OWNER}/${CHART}@${digest}"
-          echo "Pushed and signed: ghcr.io/${OWNER}/${CHART}:${VERSION}@${digest}"
+          cosign sign --yes "ghcr.io/${OWNER}/charts/${CHART}@${digest}"
+          echo "Pushed and signed: ghcr.io/${OWNER}/charts/${CHART}:${VERSION}@${digest}"

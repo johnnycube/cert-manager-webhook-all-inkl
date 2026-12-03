@@ -6,6 +6,21 @@ are taken from the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The chart is renamed from `allinkl-webhook` to
+  `cert-manager-webhook-all-inkl` and published at
+  `oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl`, so its
+  name says which webhook it is. Resource names, the selector labels and the
+  container name stay `allinkl-webhook`-based, so an existing release upgrades
+  in place with `helm upgrade` against the new chart URL; only the
+  `helm.sh/chart` label changes. See the README's "Upgrading to 1.1".
+
+### Deprecated
+
+- `oci://ghcr.io/johnnycube/allinkl-webhook` stays at 1.0.0 and gets no new
+  versions.
+
 ## [1.0.0] - 2026-12-01
 
 The first stable release. The issuer config, `solverName`, the default

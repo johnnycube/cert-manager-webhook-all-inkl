@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
-  "title": "allinkl-webhook values",
+  "title": "cert-manager-webhook-all-inkl values",
   "type": "object",
   "additionalProperties": false,
   "properties": {
