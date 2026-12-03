@@ -6,6 +6,8 @@ are taken from the GitHub release notes.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
 ### Changed
 
 - The chart is renamed from `allinkl-webhook` to

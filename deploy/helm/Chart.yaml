@@ -3,8 +3,8 @@ name: cert-manager-webhook-all-inkl
 description: Helm chart for a cert-manager DNS-01 webhook solver for all-inkl.com
 type: application
 
-version: 1.0.0
-appVersion: "v1.0.0"
+version: 1.1.0
+appVersion: "v1.1.0"
 
 keywords:
   - cert-manager

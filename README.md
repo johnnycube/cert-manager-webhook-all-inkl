@@ -18,7 +18,7 @@ The chart is published as an OCI artifact on
 [ghcr.io](https://github.com/johnnycube/cert-manager-webhook-all-inkl/pkgs/container/charts%2Fcert-manager-webhook-all-inkl):
 
 ```bash
-helm install allinkl-webhook oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl --version 1.0.0
+helm install allinkl-webhook oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl --version 1.1.0
 ```
 
 Up to 1.0.0 the chart was published as
@@ -32,12 +32,12 @@ Image and chart are signed with cosign (keyless, GitHub OIDC) by the release
 workflow of the tag:
 
 ```bash
-cosign verify ghcr.io/johnnycube/cert-manager-webhook-all-inkl:v1.0.0 \
-  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/docker.yaml@refs/tags/v1.0.0' \
+cosign verify ghcr.io/johnnycube/cert-manager-webhook-all-inkl:v1.1.0 \
+  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/docker.yaml@refs/tags/v1.1.0' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
-cosign verify ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl:1.0.0 \
-  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/helm.yaml@refs/tags/v1.0.0' \
+cosign verify ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl:1.1.0 \
+  --certificate-identity 'https://github.com/johnnycube/cert-manager-webhook-all-inkl/.github/workflows/helm.yaml@refs/tags/v1.1.0' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
