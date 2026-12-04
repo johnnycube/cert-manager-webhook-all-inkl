@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/cert-manager/cert-manager v1.21.2
-	github.com/johnnycube/kasapi v0.7.0
+	github.com/johnnycube/kasapi v1.0.0
 	k8s.io/api v0.36.2
 	k8s.io/apiextensions-apiserver v0.36.2
 	k8s.io/apimachinery v0.36.2
