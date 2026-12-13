@@ -6,6 +6,9 @@
         "customManagers:makefileVersions",
         "customManagers:githubActionsVersions"
     ],
+    "automerge": true,
+    "platformAutomerge": false,
+    "vulnerabilityAlerts": { "groupName": "security updates" },
     "postUpdateOptions": [
         "gomodTidy",
         "gomodUpdateImportPaths"
