@@ -6,5 +6,6 @@ bin/
 dist/
 coverage/
 deploy/
+site/
 testdata/
 *.md
