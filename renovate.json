@@ -6,6 +6,8 @@
         "customManagers:makefileVersions",
         "customManagers:githubActionsVersions"
     ],
+    "automerge": true,
+    "platformAutomerge": false,
     "postUpdateOptions": [
         "gomodTidy",
         "gomodUpdateImportPaths"
