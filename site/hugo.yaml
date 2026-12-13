@@ -1,0 +1,136 @@
+# Site configuration of https://allinkl.johanneskueber.com/cert-manager/. Build: `hugo --minify` in this directory, check:
+# shared/check.sh. The start page of the domain is in the repository kasapi. What the four tools have in common is family/.
+
+baseURL: https://allinkl.johanneskueber.com/cert-manager/
+locale: en
+title: cert-manager webhook
+enableRobotsTXT: true
+enableGitInfo: false
+disableKinds: [taxonomy, term, rss]
+
+# versions:begin (written by shared/versions.py, do not edit)
+defaultContentVersion: v1.1 # the latest release, at the root of the site
+versions:
+  v1.1: { weight: 1 }
+  next: { weight: 1000 }
+# versions:end
+
+outputs:
+  home: [html, llms]
+  section: [html, markdown]
+  page: [html, markdown]
+
+module:
+  # Hextra v0.13.0, commit adf732f8d97cb8e149d4aba232a449d41cd9e38c. Pinned in go.mod and go.sum, vendored in _vendor/,
+  # so a build needs no network.
+  imports:
+    - path: github.com/imfing/hextra
+  mounts:
+    # version-mounts:begin (written by shared/versions.py, do not edit)
+    - { source: content, target: content, files: ["! releases/**", "! versions.md"], sites: { matrix: { versions: [next] } } }
+    - { source: versions/v1.1/content, target: content, sites: { matrix: { versions: [v1.1] } } }
+    - { source: content/versions.md, target: content/versions.md, sites: { matrix: { versions: [v1.1] } } }
+    # version-mounts:end
+    # shared/ is what every docs site has (shared/README.md), family/ what the four tools for all-inkl.com share on top of
+    # it (family/README.md). The site's own files win over family/, and family/ over shared/, so the order matters: of
+    # two mounts Hugo takes the first for layouts and the last for assets.
+    - { source: layouts, target: layouts }
+    - { source: family/layouts, target: layouts }
+    - { source: shared/layouts, target: layouts }
+    - { source: shared/assets, target: assets }
+    - { source: family/assets, target: assets }
+    - { source: assets, target: assets }
+    - { source: static, target: static }
+    - { source: family/static, target: static }
+    - { source: family/icons/cert-manager, target: static }
+    - { source: family/data/family.yaml, target: data/family.yaml }
+    - { source: shared/licenses, target: static/licenses }
+    - { source: shared/assets/vendor/flexsearch/LICENSE, target: static/licenses/flexsearch-Apache-2.0.txt }
+    - { source: versions/versions.json, target: data/versions.json }
+    - { source: ../LICENSE, target: static/licenses/LICENSE.txt }
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+  highlight:
+    noClasses: false
+
+menu:
+  main:
+    - { name: Docs, pageRef: /docs, weight: 1 }
+    - { name: Search, weight: 8, params: { type: search } }
+    - { name: GitHub, weight: 9, url: "https://github.com/johnnycube/cert-manager-webhook-all-inkl", params: { icon: github } }
+  footer:
+    - { name: Docs, pageRef: /docs, weight: 1 }
+    - { name: Versions, pageRef: /versions, weight: 2 }
+    - { name: Source on GitHub, url: "https://github.com/johnnycube/cert-manager-webhook-all-inkl", weight: 3 }
+    - { name: Licenses, pageRef: /licences, weight: 4 }
+
+params:
+  # Meta description of the home page and the project's description in the structured data: 80 to 160 characters.
+  description: cert-manager-webhook-all-inkl solves the DNS-01 challenge of Let's Encrypt for zones at all-inkl.com, so that cert-manager can issue wildcard certificates.
+  repoURL: https://github.com/johnnycube/cert-manager-webhook-all-inkl
+  # The notes of a release, with {version} for 1.2.3; linked from /versions/.
+  releaseURL: https://github.com/johnnycube/cert-manager-webhook-all-inkl/releases/tag/v{version}
+  imprintURL: https://johanneskueber.com/imprint/
+  author: { name: Johannes Küber, url: "https://johanneskueber.com/" }
+
+  seo: # documented in shared/layouts/_partials/docs/seo.html and social-image.html
+    homeTitle: cert-manager-webhook-all-inkl – DNS-01 for all-inkl.com
+    cardTitle: A cert-manager DNS-01 webhook for all-inkl.com
+    type: SoftwareApplication
+    # One or two paragraphs for /llms.txt: what it is, for whom, what it needs. Facts only.
+    summary: |
+      cert-manager-webhook-all-inkl is a DNS-01 webhook solver for cert-manager. It lets cert-manager in a Kubernetes
+      cluster obtain certificates from Let's Encrypt and other ACME servers, wildcard certificates included, for domains
+      whose DNS is hosted at all-inkl.com. For each challenge it creates the TXT record _acme-challenge through the KAS API
+      of all-inkl.com and deletes it after the validation.
+
+      It is installed with a Helm chart, oci://ghcr.io/johnnycube/charts/cert-manager-webhook-all-inkl, next to a running
+      cert-manager. It needs a KAS login such as w0123456 and its password in a Kubernetes Secret. It does not work for an
+      account with two-factor authentication or for a zone that is not a registered domain of the account, and it writes no
+      other DNS records. The project is unofficial and not affiliated with all-inkl.com.
+    software:
+      name: cert-manager-webhook-all-inkl
+      alternateName: cert-manager webhook for all-inkl.com
+      codeRepository: https://github.com/johnnycube/cert-manager-webhook-all-inkl
+      license: https://spdx.org/licenses/MIT.html
+      applicationCategory: DeveloperApplication
+      operatingSystem: Linux
+      programmingLanguage: Go
+      softwareRequirements: Kubernetes, cert-manager
+      downloadUrl: https://github.com/johnnycube/cert-manager-webhook-all-inkl/releases
+    card: { base: og/card-cert-manager.png, font: og/title.ttf, color: "#17241c", x: 80, y: 190, size: 66 }
+
+  # The site's place among the tools for all-inkl.com: hub, kasapi, terraform, cert-manager or external-dns.
+  family: { tool: cert-manager }
+
+  navbar:
+    displayTitle: true
+    displayLogo: true
+    logo: { path: favicon.svg, width: 24, height: 24 }
+  page:
+    width: normal
+    contextMenu: { enable: false } # its menu links to outside chat services
+  theme:
+    default: system
+    displayToggle: true
+  footer:
+    enable: true
+    displayCopyright: false
+    displayPoweredBy: false
+    text: cert-manager-webhook-all-inkl is licensed under the [MIT License](/licenses/LICENSE.txt).
+  search:
+    enable: true
+    type: flexsearch
+    flexsearch: { version: "0.8.143", js: vendor/flexsearch/flexsearch.bundle.min.js, index: content, tokenize: forward }
+  icons:
+    remote: { enable: false } # would be downloaded during the build
+  externalLinkDecoration: true
+  editURL: { enable: false }
+  displayUpdatedDate: false
+  highlight:
+    copy: { enable: true, display: always }
+  imageZoom: { enable: false }
+  comments: { enable: false }

@@ -1,5 +1,7 @@
 # cert-manager-webhook-all-inkl
 
+Documentation: <https://allinkl.johanneskueber.com/cert-manager/>
+
 A [cert-manager](https://cert-manager.io/) DNS-01
 [webhook solver](https://cert-manager.io/docs/configuration/acme/dns01/webhook/)
 for zones hosted at [all-inkl.com](https://all-inkl.com/). It creates the

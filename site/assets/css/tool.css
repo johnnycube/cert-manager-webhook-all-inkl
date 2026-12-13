@@ -1,0 +1,24 @@
+/* Rules of this site alone, loaded after those of the family. */
+
+/* The name has three parts and the bar of a phone has room for about ninety pixels: the lines stay inside the bar.
+   The family makes a long name smaller below 22rem only. */
+@media (width < 40rem) {
+  .hextra-nav-container nav > a:first-child span {
+    font-size: 0.8125rem;
+    line-height: 1.15;
+  }
+}
+
+/* The family keeps names in tables whole from 40rem on. The Helm values are too long for that beside the sidebar of a
+   tablet: the last column, which explains them, would be outside the window. They break until there is room. */
+@media (40rem <= width < 64rem) {
+  .content table td > code {
+    overflow-wrap: anywhere;
+  }
+}
+/* On a wide window the long defaults break and leave the room to the explanation. */
+@media (width >= 64rem) {
+  .content table td:nth-child(2):not(:last-child) > code:only-child {
+    overflow-wrap: anywhere;
+  }
+}
