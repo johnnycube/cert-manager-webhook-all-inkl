@@ -7,7 +7,6 @@
         "customManagers:githubActionsVersions"
     ],
     "automerge": true,
-    "platformAutomerge": false,
     "vulnerabilityAlerts": { "groupName": "security updates" },
     "ignorePaths": [
         "site/**"
